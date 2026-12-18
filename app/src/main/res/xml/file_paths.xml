@@ -3,5 +3,6 @@
     <files-path name="outputs" path="outputs/" />
     <files-path name="projects" path="projects/" />
     <files-path name="builds" path="builds/" />
+    <files-path name="updates" path="updates/" />
     <cache-path name="cache" path="." />
 </paths>

@@ -174,6 +174,15 @@ fun SettingsScreen(nav: Nav, vm: SettingsViewModel = hiltViewModel()) {
             Choice("Default template", listOf("compose-single-activity", "compose-bottom-nav"), if (s.defaultTemplate == "compose-bottom-nav") 1 else 0) { i -> vm.update { it.copy(defaultTemplate = listOf("compose-single-activity", "compose-bottom-nav")[i]) } }
             ListItem(headlineContent = { Text("Release signing key") }, supportingContent = { Text(if (vm.secure.getFile(SecureStore.SIGNING_KEYSTORE) != null) "Configured (encrypted on this device, never sent to the AI or the build service)" else "Not configured — set it up in App Builder") })
 
+            SectionHeader("About & updates")
+            val updates: com.toolboxai.app.ui.update.UpdateViewModel = hiltViewModel()
+            ListItem(headlineContent = { Text("TOOLBOX AI ${com.toolboxai.app.BuildConfig.VERSION_NAME}") }, supportingContent = { Text("Build ${updates.currentVersion}") })
+            Toggle("Check for updates when the app opens", s.checkUpdates) { v -> vm.update { it.copy(checkUpdates = v) } }
+            ListItem(headlineContent = { Text("Check for updates now") },
+                supportingContent = { (updates.error ?: updates.status ?: updates.available?.let { "Build ${it.versionCode} is available" })?.let { Text(it) } },
+                trailingContent = { if (updates.available != null) TextButton(onClick = updates::install) { Text(if (updates.downloading) "${(updates.progress * 100).toInt()}%" else "Update") } },
+                modifier = Modifier.clickable { updates.checkNow() })
+
             SectionHeader("Privacy & security")
             Text("• Files are processed on this device. A file is only sent to the AI after you approve it.\n• Generated tools run in a sandboxed runtime and can only use operations built into this app.\n• Secrets are encrypted with the Android Keystore and excluded from backups.\n• No API keys are built into this app.",
                 style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp))

@@ -77,6 +77,7 @@ fun AppRoot(incomingUri: Uri?, onIncomingConsumed: () -> Unit) {
     LaunchedEffect(incomingUri) {
         incomingUri?.let { nav.view(it); onIncomingConsumed() }
     }
+    com.toolboxai.app.ui.update.UpdatePrompt()
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {

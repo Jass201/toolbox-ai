@@ -15,15 +15,36 @@ android {
         applicationId = "com.toolboxai.app"
         minSdk = 26
         targetSdk = 36 // Android 16 — required for new apps/updates on Google Play from Aug 2025
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI sets BUILD_NUMBER (the GitHub run number) so every build is a newer version the update checker can detect.
+        val buildNumber = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
+        versionCode = buildNumber
+        versionName = "0.1.$buildNumber"
+        buildConfigField("String", "UPDATE_REPO", "\"${System.getenv("UPDATE_REPO") ?: "Jass201/toolbox-ai"}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
         // No API keys are compiled into the APK. The AI gateway URL is configured at runtime in Settings.
     }
 
+    // One permanent signing key (from CI secrets) so each new APK installs over the previous one and keeps user data.
+    val keystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
+    signingConfigs {
+        if (keystorePath != null && file(keystorePath).exists()) {
+            create("stable") {
+                storeFile = file(keystorePath)
+                storeType = "PKCS12"
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfigs.findByName("stable")?.let { signingConfig = it }
+        }
         release {
+            signingConfigs.findByName("stable")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -34,7 +55,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlin { jvmToolchain(17) }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
     }

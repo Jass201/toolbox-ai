@@ -43,6 +43,8 @@ data class AppSettings(
     val defaultPackagePrefix: String = "com.example",
     val defaultTemplate: String = "compose-single-activity",
     val lastCleanup: Long = 0,
+    // Updates
+    val checkUpdates: Boolean = true,
 )
 
 @Singleton
@@ -68,6 +70,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val ctx
         val pkg = stringPreferencesKey("pkg_prefix")
         val template = stringPreferencesKey("template")
         val cleanup = longPreferencesKey("last_cleanup")
+        val checkUpdates = booleanPreferencesKey("check_updates")
     }
 
     val settings: Flow<AppSettings> = ctx.dataStore.data.map { p ->
@@ -92,6 +95,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val ctx
             defaultPackagePrefix = p[K.pkg] ?: "com.example",
             defaultTemplate = p[K.template] ?: "compose-single-activity",
             lastCleanup = p[K.cleanup] ?: 0,
+            checkUpdates = p[K.checkUpdates] ?: true,
         )
     }
 
@@ -120,6 +124,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val ctx
             p[K.pkg] = n.defaultPackagePrefix.trim()
             p[K.template] = n.defaultTemplate
             p[K.cleanup] = n.lastCleanup
+            p[K.checkUpdates] = n.checkUpdates
         }
     }
 }
