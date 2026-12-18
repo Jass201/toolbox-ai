@@ -26,7 +26,7 @@ android {
     }
 
     // One permanent signing key (from CI secrets) so each new APK installs over the previous one and keeps user data.
-    val keystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
+    val keystorePath = System.getenv("SIGNING_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
     signingConfigs {
         if (keystorePath != null && file(keystorePath).exists()) {
             create("stable") {
