@@ -10,7 +10,8 @@ interface FerryApi {
   unpair(id: string): Promise<void>; rename(n: string): Promise<void>; setSettings(s: Record<string, boolean>): Promise<void>; pickDownloadDir(): Promise<string>;
   clearHistory(): Promise<void>; checkUpdate(): Promise<void>; on(channel: string, cb: (p: unknown) => void): void;
 }
-const ferry = (window as unknown as { ferry: FerryApi }).ferry;
+// Note: `ferry` is already a global (exposed by the preload), so the bridge is read under a different name.
+const bridge = (window as unknown as { ferry?: FerryApi }).ferry as FerryApi;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 let state: AppState;
 let countdown: number | undefined;
@@ -46,7 +47,7 @@ function renderDevices(): void {
     const dot = el("span", "dot"); dot.style.background = d.online ? "var(--ok)" : "var(--muted)";
     const info = el("div", "name"); info.append(el("div", "", d.name + (d.id === state.me ? " (this PC)" : "")), el("div", "sub", d.online ? "online" : `seen ${ago(d.lastSeen)}`));
     li.append(dot, info);
-    if (d.id !== state.me) li.append(button("Unpair", "text danger", async () => { if (confirm(`Unpair ${d.name}? It will need to scan a new QR code to reconnect.`)) await ferry.unpair(d.id); }));
+    if (d.id !== state.me) li.append(button("Unpair", "text danger", async () => { if (confirm(`Unpair ${d.name}? It will need to scan a new QR code to reconnect.`)) await bridge.unpair(d.id); }));
     ul.append(li);
   }
 }
@@ -64,8 +65,8 @@ function renderHistory(): void {
     if (h.status === "transferring") { const bar = el("div", "bar"); const fill = el("div"); fill.style.width = `${Math.round(h.progress * 100)}%`; bar.append(fill); mid.append(bar); }
     li.append(mid);
     const actions = el("div", "actions");
-    if (h.status === "done" && h.direction === "in" && h.path) { actions.append(button("Open", "text", () => void ferry.openItem(h.path!)), button("Show", "text", () => void ferry.showItem(h.path!))); }
-    if (h.status === "done" && h.kind === "text" && h.direction === "in") actions.append(button("Copy", "text", () => void ferry.copy(h.name)));
+    if (h.status === "done" && h.direction === "in" && h.path) { actions.append(button("Open", "text", () => void bridge.openItem(h.path!)), button("Show", "text", () => void bridge.showItem(h.path!))); }
+    if (h.status === "done" && h.kind === "text" && h.direction === "in") actions.append(button("Copy", "text", () => void bridge.copy(h.name)));
     li.append(actions);
     ul.append(li);
   }
@@ -77,7 +78,7 @@ async function startPairing(): Promise<void> {
   $("pf-error").textContent = "";
   ($("pf-go") as HTMLButtonElement).disabled = true;
   try {
-    const r = await ferry.pair($<HTMLInputElement>("pf-server").value || state.server, $<HTMLInputElement>("pf-key").value, $<HTMLInputElement>("pf-name").value);
+    const r = await bridge.pair($<HTMLInputElement>("pf-server").value || state.server, $<HTMLInputElement>("pf-key").value, $<HTMLInputElement>("pf-name").value);
     pairingVisible = true;
     $("pair-form").classList.add("hidden"); $("pair-qr").classList.remove("hidden");
     $<HTMLImageElement>("qr-img").src = r.qr; $("qr-code").textContent = r.code;
@@ -97,7 +98,7 @@ function endPairingView(): void {
 }
 
 async function refresh(): Promise<void> {
-  try { state = await ferry.state(); renderAll(); }
+  try { state = await bridge.state(); renderAll(); }
   catch (e) { showFatal(`Ferry couldn't load its settings: ${(e as Error).message}`); }
 }
 
@@ -106,25 +107,25 @@ function showFatal(message: string): void {
   $("main").classList.add("hidden");
   $("pair").classList.remove("hidden");
   $("pair-form").classList.remove("hidden");
-  $("pf-error").textContent = message + " — details are in %APPDATA%\\Ferry\\ferry.log";
+  $("pf-error").textContent = message + " — details are in %APPDATA%\\Ferry\\bridge.log";
 }
 
 function wire(): void {
   $("pf-go").onclick = () => void startPairing();
   $("qr-cancel").onclick = () => { endPairingView(); void refresh(); };
   $("add-phone").onclick = () => void startPairing();
-  $("pick").onclick = () => void ferry.pickAndSend();
-  $("send-clip").onclick = () => void ferry.sendClipboard();
-  $("open-downloads").onclick = () => void ferry.openDownloads();
-  $("clear-history").onclick = () => void ferry.clearHistory();
-  const sendTyped = () => { const i = $<HTMLInputElement>("text-input"); if (i.value.trim()) { void ferry.sendText(i.value); i.value = ""; } };
+  $("pick").onclick = () => void bridge.pickAndSend();
+  $("send-clip").onclick = () => void bridge.sendClipboard();
+  $("open-downloads").onclick = () => void bridge.openDownloads();
+  $("clear-history").onclick = () => void bridge.clearHistory();
+  const sendTyped = () => { const i = $<HTMLInputElement>("text-input"); if (i.value.trim()) { void bridge.sendText(i.value); i.value = ""; } };
   $("text-go").onclick = sendTyped;
   $("text-input").addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") sendTyped(); });
 
   const drop = $("drop");
   for (const ev of ["dragenter", "dragover"]) document.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); });
   for (const ev of ["dragleave", "drop"]) document.addEventListener(ev, (e) => { e.preventDefault(); if (ev === "drop" || (e as DragEvent).relatedTarget === null) drop.classList.remove("over"); });
-  document.addEventListener("drop", (e) => { const files = Array.from((e as DragEvent).dataTransfer?.files ?? []); if (files.length && state.paired) void ferry.sendFiles(files); });
+  document.addEventListener("drop", (e) => { const files = Array.from((e as DragEvent).dataTransfer?.files ?? []); if (files.length && state.paired) void bridge.sendFiles(files); });
 
   const dlg = $<HTMLDialogElement>("settings");
   $("open-settings").onclick = () => {
@@ -133,24 +134,24 @@ function wire(): void {
     $("s-server").textContent = state.server; $("s-version").textContent = state.version; dlg.showModal();
   };
   $("s-close").onclick = () => dlg.close();
-  $("s-rename").onclick = () => void ferry.rename($<HTMLInputElement>("s-name").value.trim());
-  $("s-pickdir").onclick = async () => { $<HTMLInputElement>("s-dir").value = await ferry.pickDownloadDir(); };
-  $("s-autostart").onchange = () => void ferry.setSettings({ autoStart: $<HTMLInputElement>("s-autostart").checked });
-  $("s-copytext").onchange = () => void ferry.setSettings({ copyText: $<HTMLInputElement>("s-copytext").checked });
-  $("s-update").onclick = () => void ferry.checkUpdate();
-  $("s-unpair").onclick = async () => { if (state.me && confirm("Unpair this PC? You'll need to pair again to use Ferry.")) { await ferry.unpair(state.me); dlg.close(); } };
+  $("s-rename").onclick = () => void bridge.rename($<HTMLInputElement>("s-name").value.trim());
+  $("s-pickdir").onclick = async () => { $<HTMLInputElement>("s-dir").value = await bridge.pickDownloadDir(); };
+  $("s-autostart").onchange = () => void bridge.setSettings({ autoStart: $<HTMLInputElement>("s-autostart").checked });
+  $("s-copytext").onchange = () => void bridge.setSettings({ copyText: $<HTMLInputElement>("s-copytext").checked });
+  $("s-update").onclick = () => void bridge.checkUpdate();
+  $("s-unpair").onclick = async () => { if (state.me && confirm("Unpair this PC? You'll need to pair again to use Ferry.")) { await bridge.unpair(state.me); dlg.close(); } };
 
-  ferry.on("history", (h) => { state.history = h as HistoryItem[]; renderHistory(); });
-  ferry.on("devices", (d) => { const p = d as { devices: DeviceInfo[]; me: string }; state.devices = p.devices; state.me = p.me; renderDevices(); renderStatus(); });
-  ferry.on("status", (s) => { const p = s as { online: boolean; paired: boolean; reason?: string }; state.online = p.online; state.paired = p.paired; if (p.reason) $("pf-error").textContent = p.reason; renderAll(); });
-  ferry.on("paired", () => { endPairingView(); void refresh(); });
-  ferry.on("pair-expired", () => { endPairingView(); $("pf-error").textContent = "The code expired. Try again."; void refresh(); });
+  bridge.on("history", (h) => { state.history = h as HistoryItem[]; renderHistory(); });
+  bridge.on("devices", (d) => { const p = d as { devices: DeviceInfo[]; me: string }; state.devices = p.devices; state.me = p.me; renderDevices(); renderStatus(); });
+  bridge.on("status", (s) => { const p = s as { online: boolean; paired: boolean; reason?: string }; state.online = p.online; state.paired = p.paired; if (p.reason) $("pf-error").textContent = p.reason; renderAll(); });
+  bridge.on("paired", () => { endPairingView(); void refresh(); });
+  bridge.on("pair-expired", () => { endPairingView(); $("pf-error").textContent = "The code expired. Try again."; void refresh(); });
   setInterval(() => { renderDevices(); renderHistory(); }, 30_000);
 }
 
 window.addEventListener("error", (e) => showFatal(e.message));
 window.addEventListener("unhandledrejection", (e) => showFatal(String((e as PromiseRejectionEvent).reason?.message ?? (e as PromiseRejectionEvent).reason)));
-if (!ferry) {
+if (!bridge) {
   showFatal("Ferry's window couldn't connect to the app (preload bridge missing)");
 } else {
   wire();
