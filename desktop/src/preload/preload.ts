@@ -1,4 +1,5 @@
-import { contextBridge, ipcRenderer, webUtils } from "electron";
+// Compiled as a classic script (see src/preload/tsconfig.json): sandboxed preloads only get a minimal require().
+const { contextBridge, ipcRenderer, webUtils } = require("electron") as typeof import("electron");
 
 /** The only bridge between the UI and the system. No Node access in the renderer. */
 contextBridge.exposeInMainWorld("ferry", {

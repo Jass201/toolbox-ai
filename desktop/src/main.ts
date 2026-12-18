@@ -6,6 +6,17 @@ import * as QRCode from "qrcode";
 import { RelayClient, api, pairingUri, type DeviceInfo, type RelayEvent, type TransferInfo } from "./core/client";
 import type { Meta } from "./core/crypto";
 
+// ---------------- Logging (%APPDATA%\\Ferry\\ferry.log) ----------------
+import { appendFileSync } from "node:fs";
+function log(...parts: unknown[]): void {
+  try {
+    const line = `${new Date().toISOString()} ${parts.map((p) => p instanceof Error ? (p.stack ?? p.message) : typeof p === "string" ? p : JSON.stringify(p)).join(" ")}\n`;
+    appendFileSync(join(app.getPath("userData"), "ferry.log"), line);
+  } catch { /* logging must never crash the app */ }
+}
+process.on("uncaughtException", (e) => log("uncaughtException", e));
+process.on("unhandledRejection", (e) => log("unhandledRejection", e));
+
 // ---------------- Config (secrets encrypted with Windows DPAPI via safeStorage) ----------------
 interface Config { server?: string; deviceId?: string; token?: string; groupKey?: string; downloadDir?: string; autoStart?: boolean; copyText?: boolean; deviceName?: string }
 const configPath = () => join(app.getPath("userData"), "config.json");
@@ -223,6 +234,10 @@ function createWindow(): void {
     backgroundColor: "#f7f5fb",
     webPreferences: { preload: join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  win.webContents.on("preload-error", (_e, path, error) => log("preload-error", path, error));
+  win.webContents.on("console-message", (e) => { const m = e as unknown as { level?: string; message?: string }; if (m.level === "error" || m.level === "warning") log("renderer", m.level, m.message); });
+  win.webContents.on("render-process-gone", (_e, d) => log("render-process-gone", d));
+  win.webContents.on("did-fail-load", (_e, code, desc) => log("did-fail-load", code, desc));
   win.loadFile(join(__dirname, "renderer", "index.html"));
   win.on("close", (e) => { if (!quitting) { e.preventDefault(); win?.hide(); } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) void shell.openExternal(url); return { action: "deny" }; });
@@ -237,6 +252,7 @@ function updateTray(): void {
     { label: "Open Ferry", click: showWindow },
     { label: "Send files…", enabled: !!client, click: pickAndSend },
     { label: "Send clipboard text", enabled: !!client, click: async () => void sendText(await clipboard.readText()) },
+    { label: "Open log file", click: () => void shell.openPath(join(app.getPath("userData"), "ferry.log")) },
     { label: "Open received files", click: () => { mkdirSync(downloadDir(), { recursive: true }); void shell.openPath(downloadDir()); } },
     { type: "separator" },
     { label: "Quit", click: () => { quitting = true; app.quit(); } },
@@ -305,6 +321,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    log(`Ferry ${app.getVersion()} starting`, process.platform, process.versions.electron);
     app.setAppUserModelId("com.jass.ferry");
     config = loadConfig();
     try { history.push(...(JSON.parse(readFileSync(historyPath(), "utf8")) as HistoryItem[])); } catch { /* none yet */ }
@@ -320,7 +337,7 @@ if (!app.requestSingleInstanceLock()) {
     if (startupFiles.length) setTimeout(() => void sendFiles(startupFiles), 1500);
     if (!process.argv.includes("--hidden")) win!.once("ready-to-show", () => win!.show());
     setTimeout(() => void checkForUpdate(false), 10_000);
-  });
+  }).catch((e) => { log("startup failed", e); dialog.showErrorBox("Ferry couldn't start", String((e as Error)?.stack ?? e)); });
 
   app.on("window-all-closed", () => { /* keep running in the tray */ });
   app.on("before-quit", () => { quitting = true; client?.disconnect(); });

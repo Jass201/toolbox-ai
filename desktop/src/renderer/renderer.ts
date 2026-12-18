@@ -96,7 +96,18 @@ function endPairingView(): void {
   $("pair-qr").classList.add("hidden"); $("pair-form").classList.remove("hidden");
 }
 
-async function refresh(): Promise<void> { state = await ferry.state(); renderAll(); }
+async function refresh(): Promise<void> {
+  try { state = await ferry.state(); renderAll(); }
+  catch (e) { showFatal(`Ferry couldn't load its settings: ${(e as Error).message}`); }
+}
+
+/** Never leave a blank window: show the problem and where the log is. */
+function showFatal(message: string): void {
+  $("main").classList.add("hidden");
+  $("pair").classList.remove("hidden");
+  $("pair-form").classList.remove("hidden");
+  $("pf-error").textContent = message + " — details are in %APPDATA%\\Ferry\\ferry.log";
+}
 
 function wire(): void {
   $("pf-go").onclick = () => void startPairing();
@@ -137,5 +148,11 @@ function wire(): void {
   setInterval(() => { renderDevices(); renderHistory(); }, 30_000);
 }
 
-wire();
-void refresh();
+window.addEventListener("error", (e) => showFatal(e.message));
+window.addEventListener("unhandledrejection", (e) => showFatal(String((e as PromiseRejectionEvent).reason?.message ?? (e as PromiseRejectionEvent).reason)));
+if (!ferry) {
+  showFatal("Ferry's window couldn't connect to the app (preload bridge missing)");
+} else {
+  wire();
+  void refresh();
+}
