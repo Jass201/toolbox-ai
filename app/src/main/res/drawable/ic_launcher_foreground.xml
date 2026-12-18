@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Toolbox with a spark: original artwork. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M42,40 L42,35 Q42,31 46,31 L62,31 Q66,31 66,35 L66,40 L61,40 L61,36 L47,36 L47,40 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M30,44 Q30,40 34,40 L74,40 Q78,40 78,44 L78,52 L30,52 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M30,56 L50,56 L50,60 L58,60 L58,56 L78,56 L78,72 Q78,76 74,76 L34,76 Q30,76 30,72 Z" />
+    <path android:fillColor="#FFD8D0FF"
+        android:pathData="M54,62 L56,67 L61,68 L56,69.5 L54,75 L52,69.5 L47,68 L52,67 Z" />
+</vector>

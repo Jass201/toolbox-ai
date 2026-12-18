@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TOOLBOX AI</string>
+    <string name="tagline">Describe what you need. TOOLBOX AI builds it.</string>
+    <string name="nav_assistant">Assistant</string>
+    <string name="nav_tools">My Tools</string>
+    <string name="nav_files">Files</string>
+    <string name="nav_builder">App Builder</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_activity">Activity</string>
+    <string name="job_channel">Background jobs</string>
+</resources>
