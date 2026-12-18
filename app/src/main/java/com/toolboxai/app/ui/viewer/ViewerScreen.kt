@@ -192,6 +192,7 @@ fun runsToAnnotated(runs: List<Run>, prefix: String = "") = androidx.compose.ui.
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WorkbookView(wb: Workbook) {
     var tab by remember { mutableIntStateOf(0) }
