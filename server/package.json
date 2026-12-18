@@ -1,0 +1,22 @@
+{
+  "name": "ferry-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ferry relay: pairs devices and forwards end-to-end encrypted transfers",
+  "type": "module",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc -p .",
+    "start": "node dist/main.js",
+    "test": "npm run build && node --test dist/test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "typescript": "^5.7.2"
+  }
+}

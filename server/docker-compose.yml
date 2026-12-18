@@ -1,0 +1,25 @@
+# Ferry relay with automatic HTTPS (Caddy gets a free Let's Encrypt certificate).
+# 1. Point a domain (e.g. ferry.yourdomain.com) at your server's IP.
+# 2. Set FERRY_DOMAIN and FERRY_ACCESS_KEY in a .env file next to this file.
+# 3. docker compose up -d
+services:
+  relay:
+    image: ghcr.io/jass201/ferry-relay:latest
+    restart: unless-stopped
+    environment:
+      FERRY_ACCESS_KEY: ${FERRY_ACCESS_KEY}
+      FERRY_MAX_FILE_MB: ${FERRY_MAX_FILE_MB:-4096}
+      FERRY_GROUP_QUOTA_MB: ${FERRY_GROUP_QUOTA_MB:-10240}
+      FERRY_TTL_HOURS: ${FERRY_TTL_HOURS:-24}
+    volumes:
+      - ferry-data:/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from ${FERRY_DOMAIN} --to relay:8080
+    volumes:
+      - caddy-data:/data
+volumes:
+  ferry-data:
+  caddy-data:

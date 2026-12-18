@@ -1,69 +1,61 @@
-# TOOLBOX AI
+# Ferry
 
-*Describe what you need. TOOLBOX AI builds it.*
+Send files, photos, documents, apps and text between your Android phone and your Windows PC —
+at home or anywhere, end-to-end encrypted.
 
-A native Android app (Kotlin, Jetpack Compose, Material 3) that combines an AI assistant, a mini-app generator,
-a standalone APK builder, a file manager, document viewers and editors, conversion and media tools, developer
-utilities, calculators and a workflow engine. Generated tools are not code: they are declarative definitions that run
-on a sandboxed runtime and can only call operations that are implemented, reviewed and tested inside the app.
+| Part | What it does |
+|---|---|
+| **Android app** (`android/`) | Send photos, files, installed apps and text; "Share → Send to PC" from any app; received files land in *Downloads/Ferry*; received text is copied to the clipboard |
+| **Windows app** (`desktop/`) | Tray app with drag-and-drop, Explorer *Send to → Ferry*, clipboard sending, notifications; received files land in *Downloads\Ferry* |
+| **Relay** (`server/`) | Tiny server that forwards encrypted transfers between your devices and deletes them after delivery or 24 h |
 
-**Read [docs/STATUS.md](docs/STATUS.md) first.** It says, section by section, what is implemented, what is partial
-and what is not done yet, and what has and hasn't been verified.
+Files are encrypted on the sending device with a key that only your devices know (it's in the pairing QR code).
+The relay stores scrambled data it can't read. Details: [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
-## Repository layout
+## Download
 
-```
-app/                         Android app (single module, Clean-ish layering, MVVM, Hilt)
-  engine/                    Operation interface, registry, safe expression evaluator, file I/O, ops/*
-  engine/ops/                Dev, Calc, Image, PDF (PdfBox-Android), Doc, Media (Media3), Archive operations
-  miniapp/                   Declarative schema, validator, runtime (bindings, permissions, limits, retries,
-                             confirmation gates, timeouts), built-in tools and workflow templates
-  docs/                      Internal document model, DOCX/XLSX/PPTX/ODF readers, DOCX/XLSX/PDF writers,
-                             spreadsheet formula engine, honest per-format support matrix
-  ai/                        Provider abstraction (gateway or direct key) and the orchestrator
-                             (spec → generate → validate → repair → self-test)
-  builder/                   Android project generator, fixed templates, generated-code inspector,
-                             build-service client, on-device APK signing/verification (apksig)
-  data/                      Room DB, DataStore settings, Keystore-encrypted secrets, tool repo, WorkManager jobs
-  ui/                        Assistant, My Tools, Files, App Builder, Discover, Activity, Settings, Search,
-                             viewer, word processor, spreadsheet, presentation and PDF editors
-backend/                     Node/TypeScript gateway: AI proxy (keys server-side), auth, rate limits, audit log,
-                             sandboxed Docker build workers with dependency allowlist and APK checksums
-```
+The latest builds are on the [Releases page](../../releases/tag/latest): `Ferry.apk` for the phone and
+`Ferry-Setup-….exe` for Windows. Both apps check that page and offer updates.
 
-## Building the app
+Windows will show a SmartScreen warning because the installer isn't code-signed: click **More info → Run anyway**.
 
-Requirements: a current Android Studio release that supports AGP 8.10, JDK 17, Android SDK Platform 36.
+## 1. Run the relay
+
+Android only talks to the relay over **HTTPS**, so it needs a domain name. Any small Linux VPS with Docker works.
 
 ```bash
-./gradlew --version                       # wrapper JAR is included
-./gradlew assembleDebug
-./gradlew testDebugUnitTest              # JVM unit tests (engine, validator, bindings, formulas, safety)
-./gradlew connectedDebugAndroidTest      # Compose UI tests on a device/emulator
+# on your server
+mkdir ferry && cd ferry
+curl -O https://raw.githubusercontent.com/Jass201/toolbox-ai/main/server/docker-compose.yml
+cat > .env <<EOF
+FERRY_DOMAIN=ferry.yourdomain.com
+FERRY_ACCESS_KEY=$(openssl rand -base64 24)
+EOF
+cat .env            # note the access key — you'll type it once in the Windows app
+docker compose up -d
 ```
 
-Targets API 36 (Android 16), which Google Play requires for new apps and updates. minSdk 26.
+Point the domain's DNS A record at the server first; Caddy then fetches a free HTTPS certificate automatically.
+The relay image is published to GitHub Container Registry by the build. If `docker compose` can't pull it,
+make the `ferry-relay` package public under your GitHub profile → Packages, or run `docker login ghcr.io`.
 
-## Connecting AI
+Settings (environment variables): `FERRY_MAX_FILE_MB` (default 4096), `FERRY_GROUP_QUOTA_MB` (10240),
+`FERRY_TTL_HOURS` (24).
 
-Settings → AI:
+## 2. Pair
 
-- **TOOLBOX AI gateway (recommended for production):** deploy `backend/`, enter its HTTPS URL and a token.
-  Provider keys stay on the server; nothing secret ships in the APK.
-- **Anthropic API key (developer mode):** stored encrypted with the Android Keystore on the device only.
+1. On the PC, open Ferry, enter `https://ferry.yourdomain.com` and the access key, click **Pair a phone**.
+2. On the phone, open Ferry → **Scan to pair** and scan the QR code.
 
-Everything except the assistant and App Builder works offline without AI.
+To add another phone, click **+ Pair another phone** on the PC.
 
-## Backend
+## Building
 
-```bash
-cd backend && npm install && npm run build && npm test
-TOOLBOX_TOKEN_HASHES=$(printf '%s' "my-secret-token" | sha256sum | cut -d' ' -f1) \
-ANTHROPIC_API_KEY=... BUILD_ROOT=/var/toolbox/builds node dist/server.js
-```
+GitHub Actions builds everything on every push to `main` (`.github/workflows/build.yml`): relay tests and Docker
+image, Windows app tests (including an end-to-end transfer through a real relay) and installer, Android unit
+tests (including a cross-platform encryption test vector) and APK.
 
-The build worker image (`backend/builder/`) is built once with network access to warm an offline Gradle cache
-for the allowlisted template dependencies, then every build runs with `--network=none`, a read-only root
-filesystem, dropped capabilities, CPU/memory/PID limits and a timeout. Place the official Android command-line tools
-and Gradle 8.14.3 distribution zips in `backend/builder/vendor/` (verify their published checksums), and the generated
-template project in `backend/builder/warmup-project/` (export any project from the App Builder).
+Local: `cd server && npm test` · `cd desktop && npm test && npm run dist` (on Windows) · `cd android && ./gradlew assembleRelease`.
+
+The APK is signed with the permanent key from the repository secrets `SIGNING_KEYSTORE_BASE64`,
+`SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`, so new builds install over old ones.

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'" />
+  <title>Ferry</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Pairing -->
+  <section id="pair" class="screen hidden">
+    <div class="pair-card">
+      <h1>Ferry</h1>
+      <p class="muted">Send files between your phone and this PC — anywhere, end-to-end encrypted.</p>
+      <div id="pair-form">
+        <label>Relay server address<input id="pf-server" placeholder="https://ferry.example.com" autocomplete="off" /></label>
+        <label>Server access key<input id="pf-key" type="password" placeholder="FERRY_ACCESS_KEY from your server" autocomplete="off" /></label>
+        <label>Name for this PC<input id="pf-name" placeholder="My PC" /></label>
+        <button id="pf-go" class="primary">Pair a phone</button>
+        <p id="pf-error" class="error"></p>
+      </div>
+      <div id="pair-qr" class="hidden">
+        <p>On your phone, open <b>Ferry</b> and tap <b>Scan to pair</b>.</p>
+        <img id="qr-img" alt="Pairing QR code" />
+        <p class="muted">Code <b id="qr-code"></b> · expires in <span id="qr-left"></span></p>
+        <button id="qr-cancel" class="text">Cancel</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main -->
+  <section id="main" class="screen hidden">
+    <header>
+      <div class="brand"><span class="logo"></span>Ferry</div>
+      <div id="status" class="status"><span class="dot"></span><span id="status-text">Connecting…</span></div>
+      <div class="spacer"></div>
+      <button id="open-downloads" class="text">Received files</button>
+      <button id="open-settings" class="text">Settings</button>
+    </header>
+    <div class="layout">
+      <aside>
+        <h3>Devices</h3>
+        <ul id="devices"></ul>
+        <button id="add-phone" class="text small">+ Pair another phone</button>
+      </aside>
+      <main>
+        <div id="drop" class="drop">
+          <div class="drop-icon">⇪</div>
+          <div class="drop-title">Drop files here to send them to your phone</div>
+          <div class="drop-actions">
+            <button id="pick" class="primary">Choose files</button>
+            <button id="send-clip" class="tonal">Send clipboard</button>
+          </div>
+          <p class="muted small">Tip: right-click any file in Explorer → Send to → Ferry (send to phone)</p>
+        </div>
+        <div class="text-send">
+          <input id="text-input" placeholder="Type a note or paste a link to send…" />
+          <button id="text-go" class="tonal">Send</button>
+        </div>
+        <div class="history-head"><h3>Recent</h3><button id="clear-history" class="text small">Clear</button></div>
+        <ul id="history" class="history"></ul>
+      </main>
+    </div>
+  </section>
+
+  <!-- Settings -->
+  <dialog id="settings">
+    <h2>Settings</h2>
+    <label>Name for this PC<div class="row"><input id="s-name" /><button id="s-rename" class="tonal">Save</button></div></label>
+    <label>Save received files to<div class="row"><input id="s-dir" readonly /><button id="s-pickdir" class="tonal">Change…</button></div></label>
+    <label class="check"><input type="checkbox" id="s-autostart" /> Start Ferry when Windows starts</label>
+    <label class="check"><input type="checkbox" id="s-copytext" /> Copy received text to the clipboard</label>
+    <p class="muted small">Relay: <span id="s-server"></span> · Version <span id="s-version"></span></p>
+    <div class="row end">
+      <button id="s-update" class="text">Check for updates</button>
+      <button id="s-unpair" class="text danger">Unpair this PC</button>
+      <button id="s-close" class="primary">Done</button>
+    </div>
+  </dialog>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+name: Build Ferry
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: build-ferry
+  cancel-in-progress: true
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: server } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci || npm install
+      - run: npm test
+      - name: Upload relay build
+        uses: actions/upload-artifact@v4
+        with: { name: relay-dist, path: server/dist }
+
+  relay-image:
+    needs: relay
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Build and push relay image
+        run: |
+          IMAGE=ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')/ferry-relay
+          docker build -t $IMAGE:latest -t $IMAGE:${{ github.run_number }} server
+          docker push --all-tags $IMAGE
+
+  desktop:
+    needs: relay
+    runs-on: windows-latest
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Relay build (for end-to-end tests)
+        uses: actions/download-artifact@v4
+        with: { name: relay-dist, path: server/dist }
+      - name: Relay dependencies
+        working-directory: server
+        run: npm ci || npm install
+      - run: npm ci || npm install
+      - name: Set version
+        shell: bash
+        run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version --allow-same-version
+      - name: Tests (crypto + end-to-end through a real relay)
+        run: npm test
+      - name: Build Windows installer
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+        run: npx electron-builder --win nsis --publish never
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with: { name: windows-installer, path: "desktop/release/*.exe" }
+
+  android:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: android } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+        with: { packages: "platforms;android-36 build-tools;36.0.0 platform-tools" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Restore signing key
+        id: signing
+        env: { KEYSTORE_B64: "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" }
+        shell: bash
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+            echo "path=$RUNNER_TEMP/release.p12" >> "$GITHUB_OUTPUT"; echo "signed=permanent" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Signing secrets not set: APK uses a temporary key and won't update earlier installs."
+            echo "signed=temporary" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Unit tests (incl. cross-platform crypto vector)
+        env: { BUILD_NUMBER: "${{ github.run_number }}" }
+        run: chmod +x gradlew && ./gradlew --no-daemon testDebugUnitTest
+      - name: Build APK
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          UPDATE_REPO: ${{ github.repository }}
+          SIGNING_KEYSTORE_PATH: ${{ steps.signing.outputs.path }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease && cp app/build/outputs/apk/release/app-release*.apk ../Ferry.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android-apk, path: Ferry.apk }
+      - name: Test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: android-test-reports, path: android/app/build/reports/tests/, if-no-files-found: ignore }
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
+
+  release:
+    needs: [android, desktop, relay-image]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Replace previous "latest" release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release delete latest --cleanup-tag --yes -R "${{ github.repository }}" || true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          target_commitish: ${{ github.sha }}
+          name: Ferry — latest build
+          prerelease: false
+          make_latest: true
+          body: |
+            versionCode: ${{ github.run_number }}
+            desktopVersion: 1.0.${{ github.run_number }}
+
+            **Phone:** download `Ferry.apk` on your Android phone and open it.
+            **PC:** download and run `Ferry-Setup-1.0.${{ github.run_number }}.exe`.
+            **Relay server:** `docker run -d -p 8080:8080 -v ferry-data:/data -e FERRY_ACCESS_KEY=... ghcr.io/${{ github.repository_owner }}/ferry-relay:latest` (see README).
+
+            Build ${{ github.run_number }} · ${{ github.sha }} · APK signing key: ${{ needs.android.outputs.signed }}
+          files: |
+            out/Ferry.apk
+            out/*.exe

@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<full-backup-content>
-    <!-- Never back up encrypted secrets (keys are bound to this device's Keystore anyway). -->
-    <exclude domain="sharedpref" path="secure_store.xml" />
-    <exclude domain="file" path="signing/" />
-    <exclude domain="file" path="builds/" />
-</full-backup-content>

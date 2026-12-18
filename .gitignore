@@ -1,8 +1,8 @@
-build/
+node_modules/
+dist/
+release/
 .gradle/
+build/
 local.properties
-app/build/
-backend/node_modules/
-backend/dist/
-*.jks
 *.p12
+*.jks
