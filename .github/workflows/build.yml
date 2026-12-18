@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: write
-  packages: write
 
 concurrency:
   group: build-ferry
@@ -26,19 +25,6 @@ jobs:
       - name: Upload relay build
         uses: actions/upload-artifact@v4
         with: { name: relay-dist, path: server/dist }
-
-  relay-image:
-    needs: relay
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/login-action@v3
-        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
-      - name: Build and push relay image
-        run: |
-          IMAGE=ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')/ferry-relay
-          docker build -t $IMAGE:latest -t $IMAGE:${{ github.run_number }} server
-          docker push --all-tags $IMAGE
 
   desktop:
     needs: relay
@@ -111,7 +97,7 @@ jobs:
       signed: ${{ steps.signing.outputs.signed }}
 
   release:
-    needs: [android, desktop, relay-image]
+    needs: [android, desktop]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -132,7 +118,7 @@ jobs:
 
             **Phone:** download `Ferry.apk` on your Android phone and open it.
             **PC:** download and run `Ferry-Setup-1.0.${{ github.run_number }}.exe`.
-            **Relay server:** `docker run -d -p 8080:8080 -v ferry-data:/data -e FERRY_ACCESS_KEY=... ghcr.io/${{ github.repository_owner }}/ferry-relay:latest` (see README).
+            **Relay server:** see the README for the two-command Docker setup.
 
             Build ${{ github.run_number }} · ${{ github.sha }} · APK signing key: ${{ needs.android.outputs.signed }}
           files: |

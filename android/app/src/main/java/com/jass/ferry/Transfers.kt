@@ -121,7 +121,7 @@ class SendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         val peer = Transfers.peerLabel(devices, me)
         var sent = 0
         for (item in items) {
-            val prepared = runCatching { prepare(item) }.getOrElse { e -> record(item, e.message ?: "Can't read this item", peer); continue }
+            val prepared = try { prepare(item) } catch (e: Exception) { record(item, e.message ?: "Can't read this item", peer); continue }
             val h = HistoryItem(UUID.randomUUID().toString(), "out", prepared.meta.kind, prepared.label, prepared.meta.size, peer, System.currentTimeMillis(), "transferring", mime = prepared.meta.mime)
             app.store.upsert(h)
             var last = 0L

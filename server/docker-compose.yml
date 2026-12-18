@@ -4,7 +4,7 @@
 # 3. docker compose up -d
 services:
   relay:
-    image: ghcr.io/jass201/ferry-relay:latest
+    build: https://github.com/Jass201/toolbox-ai.git#main:server
     restart: unless-stopped
     environment:
       FERRY_ACCESS_KEY: ${FERRY_ACCESS_KEY}

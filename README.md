@@ -36,8 +36,8 @@ docker compose up -d
 ```
 
 Point the domain's DNS A record at the server first; Caddy then fetches a free HTTPS certificate automatically.
-The relay image is published to GitHub Container Registry by the build. If `docker compose` can't pull it,
-make the `ferry-relay` package public under your GitHub profile → Packages, or run `docker login ghcr.io`.
+Docker builds the relay straight from this repository's `server/` folder. To update it later:
+`docker compose build --pull relay && docker compose up -d`.
 
 Settings (environment variables): `FERRY_MAX_FILE_MB` (default 4096), `FERRY_GROUP_QUOTA_MB` (10240),
 `FERRY_TTL_HOURS` (24).
@@ -51,8 +51,7 @@ To add another phone, click **+ Pair another phone** on the PC.
 
 ## Building
 
-GitHub Actions builds everything on every push to `main` (`.github/workflows/build.yml`): relay tests and Docker
-image, Windows app tests (including an end-to-end transfer through a real relay) and installer, Android unit
+GitHub Actions builds everything on every push to `main` (`.github/workflows/build.yml`): relay tests, Windows app tests (including an end-to-end transfer through a real relay) and installer, Android unit
 tests (including a cross-platform encryption test vector) and APK.
 
 Local: `cd server && npm test` · `cd desktop && npm test && npm run dist` (on Windows) · `cd android && ./gradlew assembleRelease`.
